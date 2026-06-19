@@ -1,0 +1,98 @@
+local Players = game:Service("Players")
+local RunService = game:Service("RunService")
+local UserInputService = game:Service("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+-- Cập nhật lại Humanoid khi nhân vật hồi sinh
+player.CharacterAdded:Connect(function(newCharacter)
+	character = newCharacter
+	humanoid = newCharacter:WaitForChild("Humanoid")
+end)
+
+-- --- TẠO GIAO DIỆN (GUI) ---
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AutoJumpGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Tạo bảng hình chữ nhật
+local mainButton = Instance.new("TextButton")
+mainButton.Name = "AutoJumpButton"
+mainButton.Size = UDim2.new(0, 150, 0, 50) -- Kích thước hình chữ nhật
+mainButton.Position = UDim2.new(0.1, 0, 0.1, 0) -- Vị trí ban đầu
+mainButton.BackgroundColor3 = Color3.fromRGB(255, 75, 75) -- Màu đỏ mặc định (Tắt)
+mainButton.Text = "Auto Jump: OFF"
+mainButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+mainButton.Font = Enum.Font.SourceSansBold
+mainButton.TextSize = 18
+mainButton.Active = true
+mainButton.Draggable = false -- Tắt tính năng cũ của Roblox để tự code hệ thống mượt hơn
+mainButton.Parent = screenGui
+
+-- Bo góc cho bảng đẹp hơn (Tùy chọn)
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 8)
+uiCorner.Parent = mainButton
+
+-- --- HỆ THỐNG KÉO THẢ (DRAGGABLE) ---
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	mainButton.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+mainButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainButton.Position
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+mainButton.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)
+
+-- --- HỆ THỐNG AUTO JUMP ---
+local isAutoJumping = false
+
+-- Lặp lại hành động nhảy mỗi khung hình nếu bật
+RunService.RenderStepped:Connect(function()
+	if isAutoJumping and humanoid and humanoid.Parent then
+		-- Kiểm tra xem nhân vật có đang đứng trên mặt đất không thì mới nhảy tiếp
+		if humanoid.FloorMaterial ~= Enum.Material.Air then
+			humanoid.Jump = true
+		end
+	end
+end)
+
+-- Bấm nút để Bật/Tắt
+mainButton.MouseButton1Click:Connect(function()
+	isAutoJumping = not isAutoJumping
+	
+	if isAutoJumping then
+		mainButton.BackgroundColor3 = Color3.fromRGB(75, 255, 75) -- Màu xanh lá
+		mainButton.Text = "Auto Jump: ON"
+	else
+		mainButton.BackgroundColor3 = Color3.fromRGB(255, 75, 75) -- Màu đỏ
+		mainButton.Text = "Auto Jump: OFF"
+	end
+end)
